@@ -17,15 +17,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore permanent signing key
+        env:
+          SIGNING_KEY: ${{ secrets.PADMASTER_SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo "Missing PADMASTER_SIGNING_KEY"; exit 1; }
+          mkdir -p ~/.android
+          printf '%s' "$SIGNING_KEY" | base64 --decode > ~/.android/debug.keystore
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: PadMaster-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Publish experimental release
+      - name: Publish signed release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk PadMaster.apk
-          gh release view v0.1.5 >/dev/null 2>&1 || gh release create v0.1.5 --title "PadMaster 0.1.5" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Debug signature; future updates require stable signing."
-          gh release upload v0.1.5 PadMaster.apk --clobber
+          gh release view v0.1.6 >/dev/null 2>&1 || gh release create v0.1.6 --title "PadMaster 0.1.6" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Permanent signing key."
+          gh release upload v0.1.6 PadMaster.apk --clobber
