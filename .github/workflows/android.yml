@@ -35,5 +35,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk PadMaster.apk
-          gh release view v0.1.6 >/dev/null 2>&1 || gh release create v0.1.6 --title "PadMaster 0.1.6" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Public experimental AOSP test signing key; not for production."
-          gh release upload v0.1.6 PadMaster.apk --clobber
+          gh release view v0.1.7 >/dev/null 2>&1 || gh release create v0.1.7 --title "PadMaster 0.1.7" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Public experimental AOSP test signing key; not for production."
+          gh release upload v0.1.7 PadMaster.apk --clobber
