@@ -41,9 +41,10 @@ jobs:
           echo "$report"
           actual=$(echo "$report" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
           test "$actual" = "$expected"
+          test "$actual" = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
           version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
           test -n "$version"
-          if [ "$version" != "0.1.7" ] && [ "$version" != "0.1.8" ]; then
+          if [ "$version" != "0.1.7" ]; then
             gh release download v0.1.8 --pattern PadMaster.apk --output /tmp/baseline.apk --clobber
             baseline=$("$APKSIGNER" verify --print-certs /tmp/baseline.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
             test "$actual" = "$baseline"
