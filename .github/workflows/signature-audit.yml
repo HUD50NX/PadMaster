@@ -1,0 +1,19 @@
+name: Audit APK signatures
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/signature-audit.yml']
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for v in v0.1.6 v0.1.7; do
+            gh release download "$v" --pattern PadMaster.apk --output "/tmp/$v.apk" --clobber
+            echo "$v"
+            "$APKSIGNER" verify --print-certs "/tmp/$v.apk"
+          done
