@@ -17,13 +17,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Restore permanent signing key
-        env:
-          SIGNING_KEY: ${{ secrets.PADMASTER_SIGNING_KEY }}
+      - name: Configure public experimental signing key
         run: |
-          test -n "$SIGNING_KEY" || { echo "Missing PADMASTER_SIGNING_KEY"; exit 1; }
           mkdir -p ~/.android
-          printf '%s' "$SIGNING_KEY" | base64 --decode > ~/.android/debug.keystore
+          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.pk8 -o /tmp/testkey.pk8
+          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.x509.pem -o /tmp/testkey.pem
+          openssl pkcs8 -inform DER -in /tmp/testkey.pk8 -nocrypt -out /tmp/testkey.key
+          openssl pkcs12 -export -inkey /tmp/testkey.key -in /tmp/testkey.pem -name androiddebugkey -passout pass:android -out /tmp/testkey.p12
+          keytool -importkeystore -srckeystore /tmp/testkey.p12 -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -34,5 +35,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk PadMaster.apk
-          gh release view v0.1.6 >/dev/null 2>&1 || gh release create v0.1.6 --title "PadMaster 0.1.6" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Permanent signing key."
+          gh release view v0.1.6 >/dev/null 2>&1 || gh release create v0.1.6 --title "PadMaster 0.1.6" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Public experimental AOSP test signing key; not for production."
           gh release upload v0.1.6 PadMaster.apk --clobber
