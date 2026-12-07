@@ -3,8 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'app/**'
+      - 'settings.gradle'
+      - '.github/workflows/android.yml'
 permissions:
   contents: write
+concurrency:
+  group: padmaster-release
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,23 +24,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Configure public experimental signing key
-        run: |
-          mkdir -p ~/.android
-          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.pk8 -o /tmp/testkey.pk8
-          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.x509.pem -o /tmp/testkey.pem
-          openssl pkcs8 -inform DER -in /tmp/testkey.pk8 -nocrypt -out /tmp/testkey.key
-          openssl pkcs12 -export -inkey /tmp/testkey.key -in /tmp/testkey.pem -name androiddebugkey -passout pass:android -out /tmp/testkey.p12
-          keytool -importkeystore -srckeystore /tmp/testkey.p12 -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PadMaster-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Publish signed release
+          cache-disabled: true
+      - name: Build unsigned APK
+        run: gradle clean assembleRelease --no-build-cache
+      - name: Sign and verify actual APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk PadMaster.apk
-          gh release view v0.1.7 >/dev/null 2>&1 || gh release create v0.1.7 --title "PadMaster 0.1.7" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Public experimental AOSP test signing key; not for production."
-          gh release upload v0.1.7 PadMaster.apk --clobber
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.pk8 -o /tmp/testkey.pk8
+          curl -fsSL https://raw.githubusercontent.com/aosp-mirror/platform_build/master/target/product/security/testkey.x509.pem -o /tmp/testkey.pem
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" sign --key /tmp/testkey.pk8 --cert /tmp/testkey.pem --out PadMaster.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          expected=$(openssl x509 -in /tmp/testkey.pem -outform DER | sha256sum | cut -d' ' -f1)
+          report=$("$APKSIGNER" verify --verbose --print-certs PadMaster.apk)
+          echo "$report"
+          actual=$(echo "$report" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+          test "$actual" = "$expected"
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          test -n "$version"
+          if [ "$version" != "0.1.7" ] && [ "$version" != "0.1.8" ]; then
+            gh release download v0.1.8 --pattern PadMaster.apk --output /tmp/baseline.apk --clobber
+            baseline=$("$APKSIGNER" verify --print-certs /tmp/baseline.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+            test "$actual" = "$baseline"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PadMaster-APK
+          path: PadMaster.apk
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          test -n "$version"
+          if [ "$version" = "0.1.7" ]; then exit 0; fi
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Release already exists; not replacing it."
+            exit 0
+          fi
+          gh release create "v$version" PadMaster.apk --title "PadMaster $version" --notes "APK signature verified before publishing. Public experimental signing key; not for production."
