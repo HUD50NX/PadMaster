@@ -27,5 +27,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk PadMaster.apk
-          gh release view v0.1.2 >/dev/null 2>&1 || gh release create v0.1.2 --title "PadMaster 0.1.2" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Debug signature; future updates require stable signing."
-          gh release upload v0.1.2 PadMaster.apk --clobber
+          gh release view v0.1.3 >/dev/null 2>&1 || gh release create v0.1.3 --title "PadMaster 0.1.3" --notes "Experimental: WAV/MP3, 128 pads, SF2 export. Debug signature; future updates require stable signing."
+          gh release upload v0.1.3 PadMaster.apk --clobber
