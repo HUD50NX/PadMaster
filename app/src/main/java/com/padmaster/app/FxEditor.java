@@ -30,8 +30,8 @@ final class FxEditor {
   Runnable refresh=()->{for(int j=0;j<6;j++){int k=order[j];bars[j].setProgress(k==3?p[k]-2:p[k]);String value=k<2?time(s,p[k]):k==5?relativeTime(s,p):k==3?String.format(Locale.ROOT,"%.1f s",p[k]/10f):p[k]+"%";labels[j].setText(titles[j]+": "+value);}wave.invalidate();};
   for(int j=0;j<6;j++){final int k=order[j];bars[j].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int x,boolean user){if(!user)return;if(k==0)p[0]=Math.min(x,p[1]-gap);else if(k==1)p[1]=Math.max(x,p[0]+gap);else p[k]=k==3?x+2:x;refresh.run();}});}
   wave.move=(k,x)->{if(k==0)p[0]=Math.min(x,p[1]-gap);else if(k==1)p[1]=Math.max(x,p[0]+gap);else p[5]=Math.max(0,Math.min(10000,(int)((long)(x-p[0])*10000/(p[1]-p[0]))));refresh.run();};
-  LinearLayout row=new LinearLayout(a);body.addView(row);a.button(row,"▶ Ouvir",()->a.preview(i,s,p.clone()));a.button(row,"■ Parar",a::stop);a.button(body,"Restaurar original",()->{a.stop();System.arraycopy(defaults(),0,p,0,6);refresh.run();});refresh.run();
-  AlertDialog dialog=new AlertDialog.Builder(a).setTitle(a.names[i]).setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",(d,w)->{a.getPreferences(0).edit().putString("fx"+i,encode(p)).apply();a.msg("Edição salva");}).create();dialog.setOnDismissListener(d->a.stop());dialog.show();
+  LinearLayout row=new LinearLayout(a);body.addView(row);a.button(row,"▶ Ouvir",()->a.preview(i,s,p.clone()));a.button(row,"■ Parar",a::stop);refresh.run();
+  AlertDialog dialog=new AlertDialog.Builder(a).setTitle(a.names[i]).setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",(d,w)->{a.getPreferences(0).edit().putString("fx"+i,encode(p)).apply();a.msg("Edição salva");}).create();a.button(body,"Restaurar original",()->a.resetPad(i,dialog::dismiss));dialog.setOnDismissListener(d->a.stop());dialog.show();
  }
  interface Move{void set(int k,int x);}
  static class Wave extends View{final int[] p;final float[] peaks=new float[200];final Paint paint=new Paint(3);int handle;Move move;
