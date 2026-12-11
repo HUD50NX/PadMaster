@@ -18,3 +18,5 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
 }
+
+// Build pipeline trigger.
